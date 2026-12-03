@@ -28,4 +28,16 @@ void main() {
   testWidgets('unsupported languages fall back to English', (tester) async {
     expect((await probe(tester, const Locale('fr', 'FR'))), ('en', 'Gallery'));
   });
+
+  test('PDF-shrink strings exist in every language and the size line fills in', () {
+    for (final lang in supportedLangs) {
+      final t = S(lang);
+      for (final k in ['shrinkPdf', 'shrinkPdfSub', 'shrinking', 'reducedFromTo', 'noGain']) {
+        expect(t(k), isNot(k), reason: '$lang missing $k');
+      }
+      final line = t('reducedFromTo', {'a': '8.2 MB', 'b': '1.4 MB', 'p': 83});
+      expect(line, allOf(contains('8.2 MB'), contains('1.4 MB'), contains('83')), reason: lang);
+      expect(line, isNot(contains('{')), reason: '$lang left a placeholder unfilled');
+    }
+  });
 }
