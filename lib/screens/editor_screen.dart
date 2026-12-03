@@ -13,6 +13,7 @@ import '../services/history_service.dart';
 import '../services/ocr_service.dart';
 import '../services/pdf_service.dart';
 import '../services/reward_service.dart';
+import '../services/pdf_compress.dart';
 import '../services/pdf_import.dart';
 import 'page_editor_screen.dart';
 import 'reward_sheet.dart';
@@ -33,6 +34,10 @@ class _EditorScreenState extends State<EditorScreen> {
   DocFilter _filter = DocFilter.original;
   PageSizeMode _size = PageSizeMode.letter; // default: Letter
   bool _margin = false;
+  bool _shrink = false; // PDF-only mode: shrink embedded images, keep text/vectors
+  bool _shrinking = false;
+  int? _beforeSize; // size before shrinking (for the result screen)
+  bool _noGain = false;
   bool _ocr = false; // searchable PDF (English); needs a rewarded-ad credit
   bool _premium = false; // this conversion uses a credit (OCR and/or more than the free page limit)
   final List<PageItem> _pendingExtra = []; // pages beyond the free limit awaiting an ad
@@ -163,7 +168,23 @@ class _EditorScreenState extends State<EditorScreen> {
       final int size;
       if (_lossless) {
         // PDF + PDF only: copy pages as-is.
-        final bytes = await PdfImport.mergeLossless(_pages);
+        var bytes = await PdfImport.mergeLossless(_pages);
+        _beforeSize = null;
+        _noGain = false;
+        if (_shrink) {
+          // Optional: shrink only the embedded images; text and vector graphics are untouched.
+          if (mounted) setState(() => _shrinking = true);
+          final tmp = File('${Directory.systemTemp.path}/merge_$id.pdf');
+          await tmp.writeAsBytes(bytes, flush: true);
+          try {
+            final res = await PdfCompress.compress(tmp.path, _quality);
+            _beforeSize = res.originalSize;
+            _noGain = !res.reduced;
+            bytes = res.bytes;
+          } finally {
+            if (tmp.existsSync()) tmp.deleteSync();
+          }
+        }
         await File(path).writeAsBytes(bytes, flush: true);
         size = bytes.length;
       } else {
@@ -180,13 +201,16 @@ class _EditorScreenState extends State<EditorScreen> {
       await HistoryService.add(entry);
       if (usesPremium) await RewardService.instance.consume(); // only when a premium feature was really used
       final count = await HistoryService.bumpSuccessCount();
-      nav.pushReplacement(MaterialPageRoute(builder: (_) => ResultScreen(entry: entry, askReview: count == 3)));
-    } on EncryptedPdfException {
+      nav.pushReplacement(MaterialPageRoute(builder: (_) => ResultScreen(entry: entry, askReview: count == 3, originalSize: _beforeSize, noGain: _noGain)));
+    } on EncryptedPdfException catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(s('pdfEncrypted'))));
-      if (mounted) setState(() => _progress = null);
+      if (mounted) setState(() { _progress = null; _shrinking = false; });
+    } on EncryptedPdfCompressException catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(s('pdfEncrypted'))));
+      if (mounted) setState(() { _progress = null; _shrinking = false; });
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(s('error'))));
-      if (mounted) setState(() => _progress = null);
+      if (mounted) setState(() { _progress = null; _shrinking = false; });
     } finally {
       await ocr?.close();
     }
@@ -345,12 +369,24 @@ class _EditorScreenState extends State<EditorScreen> {
           child: Row(children: [
             const Icon(Icons.info_outline, size: 18),
             const SizedBox(width: 8),
-            Expanded(child: Text(s('pdfMergeNote'), style: const TextStyle(fontSize: 13))),
+            Expanded(child: Text(_shrink ? s('shrinkPdfSub') : s('pdfMergeNote'), style: const TextStyle(fontSize: 13))),
           ]),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: Text(s('shrinkPdf'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          value: _shrink,
+          onChanged: busy ? null : (v) => setState(() => _shrink = v),
+        ),
+        if (_shrink) ...[
+          label(s('quality')),
+          seg(_quality, {Quality.high: s('qHigh'), Quality.standard: s('qStd'), Quality.low: s('qLow')}, (v) => _quality = v),
+          const SizedBox(height: 8),
+        ],
         _nameField(s, busy),
         const SizedBox(height: 12),
-        FilledButton(onPressed: busy || _pages.isEmpty ? null : _make, child: Text(busy ? s('progress', {'a': _progress!.done, 'b': _progress!.total}) : s('make'))),
+        FilledButton(onPressed: busy || _pages.isEmpty ? null : _make, child: Text(busy ? (_shrinking ? s('shrinking') : s('progress', {'a': _progress!.done, 'b': _progress!.total})) : s('make'))),
         if (busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
       ]);
     }

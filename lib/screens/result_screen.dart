@@ -8,9 +8,13 @@ import '../models.dart';
 import '../services/history_service.dart';
 
 class ResultScreen extends StatefulWidget {
-  const ResultScreen({super.key, required this.entry, this.askReview = false});
+  const ResultScreen({super.key, required this.entry, this.askReview = false, this.originalSize, this.noGain = false});
   final HistoryEntry entry;
   final bool askReview;
+
+  /// Set when the PDF was run through "reduce file size": size before shrinking.
+  final int? originalSize;
+  final bool noGain;
   @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
@@ -65,6 +69,22 @@ class _ResultScreenState extends State<ResultScreen> with SingleTickerProviderSt
                     Text(e.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text('${HistoryService.formatSize(e.size)} · ${s('pages', {'n': e.pages})}',
                         style: TextStyle(color: Colors.grey.shade600)),
+                    if (widget.originalSize != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.noGain
+                            ? s('noGain')
+                            : s('reducedFromTo', {
+                                'a': HistoryService.formatSize(widget.originalSize!),
+                                'b': HistoryService.formatSize(e.size),
+                                'p': (100 - e.size * 100 / widget.originalSize!).round(),
+                              }),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: widget.noGain ? Colors.grey.shade600 : const Color(0xFF059669)),
+                      ),
+                    ],
                   ]),
                 ),
               ),

@@ -14,4 +14,13 @@ echo "=== drive.log: last 40 lines ==="; tail -40 build/store/drive.log | cut -c
 echo "=== crash (first fatal, with stack) ==="; grep -a -n -m1 -E "FATAL EXCEPTION|Fatal signal" build/store/logcat.txt | cut -d: -f1 | while read n; do sed -n "$((n-2)),$((n+40))p" build/store/logcat.txt | cut -c1-240; done
 echo "=== Flutter errors in logcat ==="; grep -a -E "flutter *:.*(Exception|EXCEPTION|Error:|failed)" build/store/logcat.txt | tail -30 | cut -c1-260
 echo "=== screenshots ==="; ls -la build/store/device 2>/dev/null || echo "none"
+
+# --- second check: shrinking a PDF on a real Android runtime
+echo "=== shrink-PDF check on the emulator ==="
+adb logcat -c
+timeout 900 flutter drive -v --driver=test_driver/integration_test.dart \
+  --target=integration_test/shrink_pdf_test.dart -d emulator-5554 > build/store/drive_shrink.log 2>&1
+echo "shrink check exit code: $? (0 = passed, 124 = timed out)"
+grep -a "STEP:" build/store/logcat.txt | sed 's/^.*flutter *: //' | grep -E "source pdf|RESULT LINE|shrunk pdf|shrinking" | tail
+grep -a -E "All tests passed|Some tests failed|TestFailure|Expected|Actual|FATAL EXCEPTION|SIGABRT|Fatal signal" build/store/drive_shrink.log | cut -c1-240 | tail -12
 exit 0
