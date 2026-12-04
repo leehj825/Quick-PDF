@@ -127,15 +127,27 @@ void main() {
     await tap(find.text('Reduce file size (keeps text)'));
     await waitFor(find.text('Small'));
     await tap(find.text('Small'));
+
+    // The predicted size must show up BEFORE converting ...
+    await waitFor(find.textContaining('Estimated:'));
+    final estimateText = find.textContaining('Estimated:').evaluate().map((e) => (e.widget as Text).data ?? '').first;
+    step('ESTIMATE LINE: $estimateText');
+
     await t.enterText(find.byType(TextField), 'Shrunk_Doc');
     await tap(find.text('Create PDF'));
     step('shrinking...');
     await waitFor(find.text('Done!'));
 
-    final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((x) => x.contains('Size') || x.contains('No images')).toList();
+    final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((x) => x.contains('Size') || x.contains('No images') || x.contains('smaller')).toList();
     step('RESULT LINE: $texts');
     final shrunk = (await HistoryService.load()).first;
     step('shrunk pdf: ${shrunk.size} bytes (source ${source.size})');
+    // ... and it must be the size the conversion really produced.
+    final predicted = RegExp(r'≈([\d.]+ [KM]B)').firstMatch(estimateText)?.group(1);
+    final produced = RegExp(r'→ ([\d.]+ [KM]B)').firstMatch(texts.join(' '))?.group(1);
+    step('predicted $predicted, produced $produced');
+    expect(predicted, isNotNull);
+    expect(produced, predicted, reason: 'the size shown before converting must equal the final size');
     expect(shrunk.name, 'Shrunk_Doc.pdf');
     expect(shrunk.pages, source.pages);
     expect(shrunk.size, lessThanOrEqualTo(source.size), reason: 'shrinking must never make the file bigger');

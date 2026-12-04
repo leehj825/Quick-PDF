@@ -7,12 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ad_ids.dart';
 
 /// Rewarded-ad "one use" credits. Watching one ad grants one credit; a credit is consumed
-/// only when a conversion actually used a premium feature (text recognition or >20 pages).
+/// only when a conversion actually used the premium feature (text recognition).
 class RewardService {
   RewardService._();
   static final RewardService instance = RewardService._();
 
-  static const freePageLimit = 20;
   static const _key = 'quickpdf.rewardCredits';
 
   /// Stock is capped at 1 so credits cannot be hoarded ("1 ad = 1 use").

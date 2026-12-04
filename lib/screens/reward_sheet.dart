@@ -56,7 +56,7 @@ class _RewardSheetState extends State<_RewardSheet> {
             Expanded(child: Text(s('rewardTitle'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
           ]),
           const SizedBox(height: 10),
-          Text(s(widget.reasonKey, {'n': RewardService.freePageLimit})),
+          Text(s(widget.reasonKey)),
           const SizedBox(height: 6),
           Text(s('rewardDesc'), style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
           if (_failed)

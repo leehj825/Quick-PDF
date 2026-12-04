@@ -31,18 +31,33 @@ class PdfImport {
     }
   }
 
-  /// Converts the pages of [paths] into page items with thumbnails. Stops after [maxPages].
-  static Future<List<PageItem>> importPages(List<String> paths, {required int maxPages, required int Function() nextId}) async {
+  /// Converts the pages of [paths] into page items with thumbnails.
+  /// [maxPages] is optional (null = every page); [onProgress] reports (done, total).
+  static Future<List<PageItem>> importPages(List<String> paths,
+      {int? maxPages, required int Function() nextId, void Function(int done, int total)? onProgress}) async {
     final dir = Directory.systemTemp; // app cache dir on Android
-    final items = <PageItem>[];
+    // Count first so the progress is meaningful for big PDFs.
+    final counts = <int>[];
     for (final path in paths) {
-      if (items.length >= maxPages) break;
+      final doc = await _open(path);
+      counts.add(doc.pages.length);
+      doc.dispose();
+    }
+    var total = counts.fold<int>(0, (a, b) => a + b);
+    if (maxPages != null && total > maxPages) total = maxPages;
+    final items = <PageItem>[];
+    onProgress?.call(0, total);
+    for (final path in paths) {
+      if (maxPages != null && items.length >= maxPages) break;
       final doc = await _open(path);
       try {
-        for (var i = 0; i < doc.pages.length && items.length < maxPages; i++) {
+        for (var i = 0; i < doc.pages.length && (maxPages == null || items.length < maxPages); i++) {
+          final page = doc.pages[i];
           final thumb = '${dir.path}/pdfthumb_${DateTime.now().microsecondsSinceEpoch}_${_seq++}.jpg';
-          await _renderToJpeg(doc.pages[i], 420, 80, thumb);
-          items.add(PageItem.pdfPage(id: nextId(), thumbPath: thumb, pdfPath: path, index: i));
+          await _renderToJpeg(page, 420, 80, thumb);
+          items.add(PageItem.pdfPage(
+              id: nextId(), thumbPath: thumb, pdfPath: path, index: i, ptWidth: page.width, ptHeight: page.height));
+          onProgress?.call(items.length, total);
         }
       } finally {
         doc.dispose();

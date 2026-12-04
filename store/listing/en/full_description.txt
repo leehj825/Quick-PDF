@@ -20,12 +20,15 @@ A light, simple app that combines photos, camera scans and existing PDFs into a 
 ■ Merging PDFs
 Pick only PDF files and the pages are copied exactly as they are. Text and quality do not change; only order, deletion and rotation are applied. If you mix PDF pages with photos, the PDF pages are converted to images at the quality you choose.
 
+■ Reduce PDF size
+When you pick only PDFs you can make the file smaller. "Keep text" shrinks only the JPEG images inside the PDF and leaves text and vector graphics untouched; "Convert to images" turns the pages into images for a smaller file (text becomes part of the image). The estimated size is shown before you convert, and if the result would be bigger than the original, the original is kept. Depending on the PDF, "Keep text" may save little.
+
 ■ Text recognition (searchable PDF)
 Adds an invisible text layer over each page so you can search and copy text in a PDF viewer. English only, and conversion can take a little longer.
 
 ■ Free to use, and how ads work
-• Convert up to 20 pages at a time for free.
-• Text recognition and going over 20 pages are optional: watch a short ad to use them once.
+• Convert any number of pages for free.
+• Text recognition is optional: watch a short ad to use it once.
 • There are no interstitial ads that interrupt your work. A banner ad appears at the bottom of the home screen.
 • There are no subscriptions or purchases.
 

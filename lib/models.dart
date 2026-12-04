@@ -22,16 +22,20 @@ enum PageSizeMode {
 }
 
 class PageItem {
-  PageItem({required this.id, required this.path, this.pdfPath, this.pdfPageIndex = 0});
+  PageItem({required this.id, required this.path, this.pdfPath, this.pdfPageIndex = 0, this.ptWidth, this.ptHeight});
 
   /// An imported PDF page: [path] is only a thumbnail; the source is [pdfPath] page [pdfPageIndex].
-  factory PageItem.pdfPage({required int id, required String thumbPath, required String pdfPath, required int index}) =>
-      PageItem(id: id, path: thumbPath, pdfPath: pdfPath, pdfPageIndex: index);
+  factory PageItem.pdfPage(
+          {required int id, required String thumbPath, required String pdfPath, required int index, double? ptWidth, double? ptHeight}) =>
+      PageItem(id: id, path: thumbPath, pdfPath: pdfPath, pdfPageIndex: index, ptWidth: ptWidth, ptHeight: ptHeight);
 
   int id;
   String path;
   final String? pdfPath;
   final int pdfPageIndex;
+
+  /// Original page size in points (1/72 in) of an imported PDF page, used to keep the page size.
+  final double? ptWidth, ptHeight;
   bool get isPdfPage => pdfPath != null;
   int quarterTurns = 0; // 90° steps clockwise
   int brightness = 0; // -50..50
