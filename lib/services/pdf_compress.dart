@@ -21,6 +21,9 @@ class PdfCompressResult {
     required this.originalSize,
     required this.imagesFound,
     required this.imagesRecompressed,
+    this.skippedNotJpeg = 0,
+    this.skippedColor = 0,
+    this.skippedSmall = 0,
   });
 
   /// The smaller of (original, recompressed) PDF, so the result is never bigger than the input.
@@ -28,6 +31,10 @@ class PdfCompressResult {
   final int originalSize;
   final int imagesFound;
   final int imagesRecompressed;
+
+  /// Why the other images were left alone: not a plain JPEG (PNG/JBIG2/JPEG2000/masks...), a colour
+  /// space that does not survive re-encoding (CMYK...), or already as small as we could make it.
+  final int skippedNotJpeg, skippedColor, skippedSmall;
 
   int get newSize => bytes.length;
   bool get reduced => newSize < originalSize;
@@ -72,6 +79,9 @@ class PdfCompress {
         originalSize: originalSize,
         imagesFound: stats.found,
         imagesRecompressed: stats.recompressed,
+        skippedNotJpeg: stats.notJpeg,
+        skippedColor: stats.color,
+        skippedSmall: stats.small,
       );
     } finally {
       doc.dispose();
@@ -80,15 +90,15 @@ class PdfCompress {
 }
 
 class _Stats {
-  const _Stats(this.found, this.recompressed);
-  final int found, recompressed;
+  const _Stats(this.found, this.recompressed, this.notJpeg, this.color, this.small);
+  final int found, recompressed, notJpeg, color, small;
 }
 
 /// Runs in a background isolate. [docAddress] is a live FPDF_DOCUMENT of the (paused) pdfrx worker.
 _Stats _recompressImages(int docAddress, int pageCount, int dpi, int jpegQuality, String? modulePath) {
   final pdfium = getPdfium(modulePath: modulePath);
   final doc = FPDF_DOCUMENT.fromAddress(docAddress);
-  var found = 0, replaced = 0;
+  var found = 0, replaced = 0, notJpeg = 0, badColor = 0, small = 0;
 
   final meta = calloc<FPDF_IMAGEOBJ_METADATA>();
   final matrix = calloc<FS_MATRIX>();
@@ -108,17 +118,27 @@ _Stats _recompressImages(int docAddress, int pageCount, int dpi, int jpegQuality
         found++;
 
         // Only plain JPEG (DCT) images, in colour spaces that survive a decode/encode round trip.
-        if (pdfium.FPDFImageObj_GetImageFilterCount(obj) != 1) continue;
+        if (pdfium.FPDFImageObj_GetImageFilterCount(obj) != 1) {
+          notJpeg++;
+          continue;
+        }
         final nameLen = pdfium.FPDFImageObj_GetImageFilter(obj, 0, nameBuf.cast(), 64);
-        if (nameLen <= 1 || nameLen > 64) continue;
+        if (nameLen <= 1 || nameLen > 64) {
+          notJpeg++;
+          continue;
+        }
         final filter = String.fromCharCodes(nameBuf.asTypedList(nameLen - 1));
-        if (filter != 'DCTDecode') continue;
+        if (filter != 'DCTDecode') {
+          notJpeg++;
+          continue;
+        }
         if (pdfium.FPDFImageObj_GetImageMetadata(obj, page, meta) == 0) continue;
         final cs = meta.ref.colorspace;
         if (!const {
           FPDF_COLORSPACE_DEVICEGRAY, FPDF_COLORSPACE_DEVICERGB, FPDF_COLORSPACE_CALGRAY,
           FPDF_COLORSPACE_CALRGB, FPDF_COLORSPACE_ICCBASED,
         }.contains(cs)) {
+          badColor++;
           continue;
         }
         final w = meta.ref.width, h = meta.ref.height;
@@ -144,12 +164,18 @@ _Stats _recompressImages(int docAddress, int pageCount, int dpi, int jpegQuality
         }
 
         final decoded = img.decodeJpg(raw);
-        if (decoded == null) continue;
+        if (decoded == null) {
+          notJpeg++;
+          continue;
+        }
         final resized = scale < 0.98
             ? img.copyResize(decoded, width: math.max(1, (w * scale).round()), interpolation: img.Interpolation.average)
             : decoded;
         final jpeg = Uint8List.fromList(img.encodeJpg(resized, quality: jpegQuality));
-        if (jpeg.length >= raw.length * 0.95) continue; // not worth it: keep the original image
+        if (jpeg.length >= raw.length * 0.95) {
+          small++; // not worth it: keep the original image
+          continue;
+        }
         if (_loadJpeg(pdfium, pagesPtr, obj, access, jpeg)) {
           replaced++;
           changed = true;
@@ -165,7 +191,7 @@ _Stats _recompressImages(int docAddress, int pageCount, int dpi, int jpegQuality
     calloc.free(pagesPtr);
     calloc.free(access);
   }
-  return _Stats(found, replaced);
+  return _Stats(found, replaced, notJpeg, badColor, small);
 }
 
 /// Replaces the image of [obj] with [jpeg].

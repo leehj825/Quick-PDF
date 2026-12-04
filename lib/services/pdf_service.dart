@@ -109,7 +109,14 @@ class PdfService {
 
       final PdfPageFormat format;
       if (options.pageSize == PageSizeMode.original) {
-        format = PdfPageFormat(r.width + m * 2, r.height + m * 2);
+        final pw0 = p.ptWidth, ph0 = p.ptHeight;
+        if (p.isPdfPage && pw0 != null && ph0 != null) {
+          // An imported PDF page keeps the size it had (a quarter turn swaps width and height).
+          final turned = p.quarterTurns.isOdd;
+          format = PdfPageFormat((turned ? ph0 : pw0) + m * 2, (turned ? pw0 : ph0) + m * 2);
+        } else {
+          format = PdfPageFormat(r.width + m * 2, r.height + m * 2);
+        }
       } else {
         final landscape = r.width > r.height;
         final w = options.pageSize.width, h = options.pageSize.height;
@@ -148,6 +155,29 @@ class PdfService {
     final bytes = await doc.save();
     await File(outPath).writeAsBytes(bytes, flush: true);
     return bytes.length;
+  }
+
+  /// Estimate for lists that contain imported PDF pages: photos use the file-size heuristic, PDF pages are
+  /// measured by really rendering up to three of them (first, middle, last) and scaling by the page count.
+  static Future<int> estimateTotal(List<PageItem> pages, Quality q, DocFilter filter) async {
+    final photos = pages.where((p) => !p.isPdfPage).toList();
+    final pdfPages = pages.where((p) => p.isPdfPage).toList();
+    var total = photos.isEmpty ? 0 : estimateSize(photos, q);
+    if (pdfPages.isNotEmpty) {
+      final picks = <PageItem>{pdfPages.first, pdfPages[pdfPages.length ~/ 2], pdfPages.last}.toList();
+      var bytes = 0;
+      for (final p in picks) {
+        final src = await PdfImport.rasterize(p, q.maxEdge);
+        try {
+          final job = _PageJob(src, p.quarterTurns, p.brightness, p.contrast, filter, q.maxEdge, q.jpegQuality);
+          bytes += (await Isolate.run(() => _processPage(job))).jpeg.length;
+        } finally {
+          File(src).deleteSync();
+        }
+      }
+      total += (bytes / picks.length * pdfPages.length).round();
+    }
+    return total;
   }
 
   /// Rough estimate (no rendering) shown before conversion.

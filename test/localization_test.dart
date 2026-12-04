@@ -40,4 +40,26 @@ void main() {
       expect(line, isNot(contains('{')), reason: '$lang left a placeholder unfilled');
     }
   });
+
+  test('size-estimate / convert-to-images strings exist in every language and fill their placeholders', () {
+    for (final lang in supportedLangs) {
+      final t = S(lang);
+      for (final k in ['modeKeepText', 'modeImages', 'modeImagesNote', 'estimating', 'estimateLine', 'estimateNoGain',
+        'estimateBigger', 'shrinkDetails', 'shrinkTip', 'biggerKept', 'loadingPages']) {
+        expect(t(k), isNot(k), reason: '$lang missing $k');
+      }
+      final lines = [
+        t('estimateLine', {'a': '8.2 MB', 'b': '1.4 MB', 'p': 83}),
+        t('estimateBigger', {'a': '8.2 MB', 'b': '9.9 MB'}),
+        t('shrinkDetails', {'total': 7, 'done': 3, 'ot': 2, 'sm': 2}),
+        t('biggerKept', {'a': '8.2 MB'}),
+        t('loadingPages', {'a': 12, 'b': 340}),
+      ];
+      for (final l in lines) {
+        expect(l, isNot(contains('{')), reason: '$lang left a placeholder unfilled: $l');
+      }
+      expect(lines[0], allOf(contains('8.2 MB'), contains('1.4 MB'), contains('83')), reason: lang);
+      expect(lines[4], allOf(contains('12'), contains('340')), reason: lang);
+    }
+  });
 }

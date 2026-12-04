@@ -8,8 +8,8 @@ import '../l10n.dart';
 import '../models.dart';
 import '../services/ad_banner.dart';
 import '../services/history_service.dart';
-import '../services/reward_service.dart';
 import '../services/pdf_import.dart';
+import 'busy_dialog.dart';
 import 'editor_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -50,9 +50,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final paths = await PdfImport.pickPdfPaths();
-      if (paths.isEmpty) return;
-      // Import up to a sane cap; the editor asks for a rewarded ad if it exceeds the free limit.
-      final items = await PdfImport.importPages(paths, maxPages: 60, nextId: () => _id++);
+      if (paths.isEmpty || !mounted) return;
+      final items = await runWithBusyDialog(
+        context,
+        (a, b) => s('loadingPages', {'a': a, 'b': b}),
+        (report) => PdfImport.importPages(paths, nextId: () => _id++, onProgress: report),
+      );
       await _openItems(items);
     } on EncryptedPdfException {
       messenger.showSnackBar(SnackBar(content: Text(s('pdfEncrypted'))));
@@ -72,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
       options: DocumentScannerOptions(
         documentFormats: {DocumentFormat.jpeg},
         mode: ScannerMode.full,
-        pageLimit: RewardService.freePageLimit,
+        pageLimit: 100,
         isGalleryImport: false,
       ),
     );

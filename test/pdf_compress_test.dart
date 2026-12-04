@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 import 'package:quick_pdf/models.dart';
 import 'package:quick_pdf/services/pdf_import.dart';
+import 'package:quick_pdf/services/pdf_service.dart';
 import 'package:quick_pdf/services/pdf_compress.dart';
 
 /// A noisy "photo" (hard to compress, like a real camera picture) as a high-quality JPEG.
@@ -150,5 +151,68 @@ void main() {
     if (!pdfiumOk) return markTestSkipped('PDFium unavailable');
     final f = File('${tmp.path}/broken.pdf')..writeAsStringSync('this is not a pdf');
     await expectLater(PdfCompress.compress(f.path, Quality.standard), throwsA(isA<Object>()));
+  });
+
+  test('a PDF whose picture is a PNG (not JPEG): reports it instead of silently doing nothing', () async {
+    if (!pdfiumOk) return markTestSkipped('PDFium unavailable');
+    final doc = pw.Document();
+    final png = img.encodePng(img.Image(width: 600, height: 400)..clear(img.ColorRgb8(10, 120, 200)));
+    doc.addPage(pw.Page(build: (_) => pw.Image(pw.MemoryImage(Uint8List.fromList(png)), width: 300, height: 200)));
+    final f = File('${tmp.path}/png.pdf')..writeAsBytesSync(await doc.save());
+    final res = await PdfCompress.compress(f.path, Quality.low);
+    expect(res.imagesFound, 1);
+    expect(res.imagesRecompressed, 0);
+    expect(res.skippedNotJpeg, 1, reason: 'the stats must say why nothing was shrunk');
+    expect(res.reduced, isFalse);
+  });
+
+  test('convert-to-images keeps each PDF page size and shrinks a photo PDF a lot', () async {
+    if (!pdfiumOk) return markTestSkipped('PDFium unavailable');
+    final src = await _makePdf(tmp, 'toimg');
+    final items = await PdfImport.importPages([src], nextId: () => 0);
+    expect(items.length, 1);
+    expect(items.first.ptWidth, closeTo(595.28, 0.5)); // the `pdf` package default page is A4
+    expect(items.first.ptHeight, closeTo(841.89, 0.5));
+
+    final out = '${tmp.path}/toimg_images.pdf';
+    final size = await PdfService.build(
+      pages: items,
+      options: const PdfOptions(quality: Quality.low, pageSize: PageSizeMode.original),
+      outPath: out,
+    );
+    final info = await _run('pdfinfo', [out]);
+    expect(info, matches(RegExp(r'Page size:\s+595\.\d+ x 841\.\d+ pts')), reason: info);
+    expect(size, lessThan(File(src).lengthSync() ~/ 5));
+    // the price: the text is now part of the picture
+    expect((await _run('pdftotext', [out, '-'])).trim(), isEmpty);
+  });
+
+  test('sampled estimate for PDF pages is close to what the conversion really produces', () async {
+    if (!pdfiumOk) return markTestSkipped('PDFium unavailable');
+    final a = await _makePdf(tmp, 'estA');
+    final b = await _makePdf(tmp, 'estB');
+    final items = await PdfImport.importPages([a, b], nextId: () => 0);
+    for (final q in [Quality.standard, Quality.low]) {
+      final estimate = await PdfService.estimateTotal(items, q, DocFilter.original);
+      final out = '${tmp.path}/est_${q.name}.pdf';
+      final actual = await PdfService.build(pages: items, options: PdfOptions(quality: q, pageSize: PageSizeMode.original), outPath: out);
+      // ignore: avoid_print
+      print('${q.name}: estimate $estimate B vs real $actual B (${(estimate / actual * 100).round()}%)');
+      expect(estimate / actual, inInclusiveRange(0.6, 1.4), reason: 'estimate $estimate vs real $actual');
+    }
+  });
+
+  test('importPages has no page cap and reports progress', () async {
+    if (!pdfiumOk) return markTestSkipped('PDFium unavailable');
+    final doc = pw.Document();
+    for (var i = 0; i < 45; i++) {
+      doc.addPage(pw.Page(build: (_) => pw.Text('page ${i + 1}')));
+    }
+    final f = File('${tmp.path}/many.pdf')..writeAsBytesSync(await doc.save());
+    final progress = <int>[];
+    final items = await PdfImport.importPages([f.path], nextId: () => 0, onProgress: (d, t) => progress.add(d * 1000 + t));
+    expect(items.length, 45, reason: 'pages beyond 20 (and 60) must not be dropped');
+    expect(progress.first, 0 * 1000 + 45);
+    expect(progress.last, 45 * 1000 + 45);
   });
 }

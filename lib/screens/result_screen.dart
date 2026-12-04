@@ -8,13 +8,29 @@ import '../models.dart';
 import '../services/history_service.dart';
 
 class ResultScreen extends StatefulWidget {
-  const ResultScreen({super.key, required this.entry, this.askReview = false, this.originalSize, this.noGain = false});
+  const ResultScreen({
+    super.key,
+    required this.entry,
+    this.askReview = false,
+    this.originalSize,
+    this.noGain = false,
+    this.keptOriginal = false,
+    this.details,
+    this.tip = false,
+  });
   final HistoryEntry entry;
   final bool askReview;
 
   /// Set when the PDF was run through "reduce file size": size before shrinking.
   final int? originalSize;
   final bool noGain;
+
+  /// Converting to images would have been bigger, so the original pages were saved instead.
+  final bool keptOriginal;
+
+  /// One line about what could / could not be shrunk, and a hint when the saving is small.
+  final String? details;
+  final bool tip;
   @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
@@ -72,18 +88,28 @@ class _ResultScreenState extends State<ResultScreen> with SingleTickerProviderSt
                     if (widget.originalSize != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        widget.noGain
-                            ? s('noGain')
-                            : s('reducedFromTo', {
-                                'a': HistoryService.formatSize(widget.originalSize!),
-                                'b': HistoryService.formatSize(e.size),
-                                'p': (100 - e.size * 100 / widget.originalSize!).round(),
-                              }),
+                        widget.keptOriginal
+                            ? s('biggerKept', {'a': HistoryService.formatSize(widget.originalSize!)})
+                            : widget.noGain
+                                ? s('noGain')
+                                : s('reducedFromTo', {
+                                    'a': HistoryService.formatSize(widget.originalSize!),
+                                    'b': HistoryService.formatSize(e.size),
+                                    'p': (100 - e.size * 100 / widget.originalSize!).round(),
+                                  }),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: widget.noGain ? Colors.grey.shade600 : const Color(0xFF059669)),
+                            color: (widget.noGain || widget.keptOriginal) ? Colors.grey.shade600 : const Color(0xFF059669)),
                       ),
+                    ],
+                    if (widget.details != null) ...[
+                      const SizedBox(height: 6),
+                      Text(widget.details!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    ],
+                    if (widget.tip) ...[
+                      const SizedBox(height: 6),
+                      Text(s('shrinkTip'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFFB45309))),
                     ],
                   ]),
                 ),

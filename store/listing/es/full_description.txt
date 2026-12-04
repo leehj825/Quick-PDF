@@ -20,12 +20,15 @@ Una app ligera y sencilla que une fotos, escaneos con la cámara y PDF existente
 ■ Unir PDF
 Si eliges solo archivos PDF, las páginas se copian tal cual. El texto y la calidad no cambian; solo se aplican el orden, la eliminación y el giro. Si mezclas páginas PDF con fotos, las páginas PDF se convierten en imágenes con la calidad elegida.
 
+■ Reducir el tamaño del PDF
+Si eliges solo PDF, puedes hacer el archivo más pequeño. "Conservar texto" reduce solo las imágenes JPEG del PDF y deja intactos el texto y los gráficos vectoriales; "Convertir en imágenes" transforma las páginas en imágenes para un archivo menor (el texto pasa a ser parte de la imagen). El tamaño estimado se muestra antes de convertir y, si el resultado fuera mayor que el original, se conserva el original. Según el PDF, "Conservar texto" puede ahorrar poco.
+
 ■ Reconocimiento de texto (PDF con búsqueda)
 Añade una capa de texto invisible sobre cada página para que puedas buscar y copiar texto en un visor de PDF. Solo en inglés; la conversión puede tardar un poco más.
 
 ■ Uso gratuito y cómo funcionan los anuncios
-• Convierte hasta 20 páginas a la vez gratis.
-• El reconocimiento de texto y superar las 20 páginas son opcionales: mira un anuncio corto para usarlos una vez.
+• Convierte cualquier cantidad de páginas gratis.
+• El reconocimiento de texto es opcional: mira un anuncio corto para usarlo una vez.
 • No hay anuncios a pantalla completa que interrumpan tu trabajo. Se muestra un banner en la parte inferior de la pantalla de inicio.
 • No hay suscripciones ni compras.
 

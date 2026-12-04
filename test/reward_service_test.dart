@@ -30,15 +30,14 @@ void main() {
     expect(r.credits.value, 0);
   });
 
-  test('free page limit is 20', () => expect(RewardService.freePageLimit, 20));
 
   test('all languages have the reward strings and no leftover Pro purchase strings', () {
     for (final lang in supportedLangs) {
       final s = S(lang);
-      for (final k in ['rewardTitle', 'rewardDesc', 'rewardReasonLimit', 'rewardReasonOcr', 'watchAd', 'adNotReady', 'adUnlock']) {
+      for (final k in ['rewardTitle', 'rewardDesc', 'rewardReasonOcr', 'watchAd', 'adNotReady', 'adUnlock']) {
         expect(s(k), isNot(k), reason: '$lang missing $k');
       }
-      expect(s('rewardReasonLimit', {'n': 20}), contains('20'), reason: '$lang limit text should show the number');
+      expect(s('rewardReasonLimit'), 'rewardReasonLimit', reason: '$lang: pages are free now, there is no page-limit prompt');
       for (final k in ['proTitle', 'buy', 'restore']) {
         expect(s(k), k, reason: '$lang still has $k');
       }
