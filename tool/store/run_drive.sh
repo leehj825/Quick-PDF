@@ -21,6 +21,8 @@ adb logcat -c
 timeout 900 flutter drive -v --driver=test_driver/integration_test.dart \
   --target=integration_test/shrink_pdf_test.dart -d emulator-5554 > build/store/drive_shrink.log 2>&1
 echo "shrink check exit code: $? (0 = passed, 124 = timed out)"
-grep -a "STEP:" build/store/logcat.txt | sed 's/^.*flutter *: //' | grep -E "source pdf|RESULT LINE|shrunk pdf|shrinking" | tail
+grep -a "STEP:" build/store/logcat.txt | sed 's/^.*flutter *: //' | grep -E "source pdf|ESTIMATE LINE|predicted|RESULT LINE|shrunk pdf|shrinking" | tail
 grep -a -E "All tests passed|Some tests failed|TestFailure|Expected|Actual|FATAL EXCEPTION|SIGABRT|Fatal signal" build/store/drive_shrink.log | cut -c1-240 | tail -12
+echo "=== why the shrink check failed (test framework message) ==="
+grep -a -n -A16 -E "EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK|The following TestFailure" build/store/drive_shrink.log | cut -c1-240 | head -40
 exit 0
